@@ -94,7 +94,19 @@ namespace Gelatinarm.SignIn
 
                 if (!isAvailable && !hasScheme)
                 {
-                    Logger.LogWarning("HTTPS connection to {TrimmedUrl} failed. Trying HTTP.", trimmedUrl);
+                    var proceedOverHttp = await _dialogService.ShowConfirmationAsync(
+                        "Connect without encryption?",
+                        "A secure (HTTPS) connection to this server failed. Connecting over HTTP sends your login " +
+                        "and activity unencrypted, where anyone on the network may be able to read them. Only " +
+                        "continue on a network you trust.\n\nConnect over HTTP anyway?");
+
+                    if (!proceedOverHttp)
+                    {
+                        Logger.LogInformation("HTTPS failed and the user declined the HTTP fallback for {TrimmedUrl}", trimmedUrl);
+                        return;
+                    }
+
+                    Logger.LogWarning("HTTPS connection to {TrimmedUrl} failed; user approved the HTTP fallback", trimmedUrl);
                     trimmedUrl = "http://" + input;
                     isAvailable = await TestConnectionAsync(trimmedUrl);
                 }
@@ -141,6 +153,11 @@ namespace Gelatinarm.SignIn
             {
                 _preferencesService.SetValue(PreferenceConstants.IgnoreCertificateErrors, value);
                 Logger.LogInformation("{PreferenceConstantsIgnoreCertificateErrors} set to {Value}", PreferenceConstants.IgnoreCertificateErrors, value);
+
+                if (!value)
+                {
+                    _preferencesService.RemoveValue(PreferenceConstants.PinnedCertificateThumbprints);
+                }
             });
         }
 

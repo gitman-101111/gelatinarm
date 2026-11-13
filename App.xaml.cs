@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Http;
+using System.Net.Security;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -148,23 +150,74 @@ namespace Gelatinarm
                 {
                     var handler = new HttpClientHandler();
 
-                    var ignoreCertErrors = false;
-                    try
-                    {
-                        ignoreCertErrors = serviceProvider.GetRequiredService<IPreferencesService>().GetValue(PreferenceConstants.IgnoreCertificateErrors, false);
-                    }
-                    catch (Exception ex)
-                    {
-                        serviceProvider.GetRequiredService<ILogger<App>>().LogWarning(ex,
-                            "Could not read {Preference}; certificate validation stays enabled",
-                            PreferenceConstants.IgnoreCertificateErrors);
-                    }
+                    var certPrefs = serviceProvider.GetRequiredService<IPreferencesService>();
+                    var certLogger = serviceProvider.GetRequiredService<ILogger<App>>();
 
-                    if (ignoreCertErrors)
+                    handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) =>
                     {
-                        handler.ServerCertificateCustomValidationCallback =
-                            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-                    }
+                        if (errors == SslPolicyErrors.None)
+                        {
+                            return true;
+                        }
+
+                        bool allowUntrusted;
+                        try
+                        {
+                            allowUntrusted = certPrefs.GetValue(PreferenceConstants.IgnoreCertificateErrors, false);
+                        }
+                        catch (Exception ex)
+                        {
+                            certLogger.LogWarning(ex, "Could not read {Preference}; refusing the untrusted certificate", PreferenceConstants.IgnoreCertificateErrors);
+                            return false;
+                        }
+
+                        if (!allowUntrusted)
+                        {
+                            return false;
+                        }
+
+                        var host = request?.RequestUri?.Host;
+                        var thumbprint = cert?.Thumbprint;
+                        if (string.IsNullOrEmpty(host) || string.IsNullOrEmpty(thumbprint))
+                        {
+                            return false;
+                        }
+
+                        Dictionary<string, string> pinned;
+                        try
+                        {
+                            pinned = certPrefs.GetValue<Dictionary<string, string>>(PreferenceConstants.PinnedCertificateThumbprints)
+                                     ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        }
+                        catch
+                        {
+                            return false;
+                        }
+
+                        if (pinned.TryGetValue(host, out var known))
+                        {
+                            if (string.Equals(known, thumbprint, StringComparison.OrdinalIgnoreCase))
+                            {
+                                return true;
+                            }
+
+                            certLogger.LogWarning("Untrusted certificate for {Host} no longer matches the pinned one; refusing", host);
+                            return false;
+                        }
+
+                        pinned[host] = thumbprint;
+                        try
+                        {
+                            certPrefs.SetValue(PreferenceConstants.PinnedCertificateThumbprints, pinned);
+                            certLogger.LogInformation("Pinned untrusted certificate for {Host} on first use", host);
+                        }
+                        catch (Exception pinEx)
+                        {
+                            certLogger.LogWarning(pinEx, "Failed to persist the pinned certificate for {Host}", host);
+                        }
+
+                        return true;
+                    };
 
                     return handler;
                 });

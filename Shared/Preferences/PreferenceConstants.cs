@@ -12,6 +12,7 @@ namespace Gelatinarm.Shared.Preferences
         public const string DeviceId = "DeviceId";
 
         public const string IgnoreCertificateErrors = "IgnoreCertificateErrors";
+        public const string PinnedCertificateThumbprints = "PinnedCertificateThumbprints";
         public const string CurrentLibraryId = "CurrentLibraryId";
         public const string CurrentLibraryName = "CurrentLibraryName";
         public const string CurrentLibraryType = "CurrentLibraryType";
