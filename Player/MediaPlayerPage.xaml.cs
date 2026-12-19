@@ -385,7 +385,9 @@ namespace Gelatinarm.Player
         {
             try
             {
-                if (MediaPlayer.MediaPlayer.PlaybackSession == null)
+                // In a SyncPlay group the Guide does not pause the player: the group would carry
+                // on without it, and the player would be pulled back into step at once
+                if (MediaPlayer.MediaPlayer.PlaybackSession == null || ViewModel.IsSyncPlayActive)
                 {
                     return;
                 }
@@ -484,7 +486,8 @@ namespace Gelatinarm.Player
                 Logger.LogDebug("App leaving background - resuming timers");
                 ViewModel.HandleAppBackgroundChanged(false);
 
-                if (_stateBeforeFocusLost == MediaPlaybackState.Playing)
+                // A group playback rejoins the group where it is now, which its controller does
+                if (_stateBeforeFocusLost == MediaPlaybackState.Playing && !ViewModel.IsSyncPlayActive)
                 {
                     MediaPlayer.MediaPlayer.Play();
                     Logger.LogInformation("Resumed video after app returned to foreground");

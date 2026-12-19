@@ -96,6 +96,26 @@
                 </ListView.ItemTemplate>
             </ListView>
         </Flyout>
+
+        <!--  SyncPlay Flyout: the group, and what can be done from the player  -->
+        <Flyout x:Name="SyncPlayFlyout" Placement="Top">
+            <StackPanel MinWidth="320" Spacing="8">
+                <TextBlock
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    Text="{x:Bind ViewModel.SyncPlayGroupName, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.SyncPlayStateText, Mode=OneWay}" />
+                <TextBlock
+                    Foreground="{StaticResource SystemControlForegroundBaseMediumBrush}"
+                    Text="{x:Bind ViewModel.SyncPlayParticipantsText, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <Button
+                    HorizontalAlignment="Stretch"
+                    Click="SyncPlayFlyoutButton_Click"
+                    Command="{x:Bind ViewModel.LeaveSyncPlayGroupCommand}"
+                    Content="Leave Group" />
+            </StackPanel>
+        </Flyout>
     </Page.Resources>
 
     <Grid>
@@ -269,6 +289,13 @@
                             Style="{StaticResource PlayerIconButtonStyle}">
                             <FontIcon Glyph="{x:Bind ViewModel.IsFavorite, Converter={StaticResource FavoriteIconConverter}, Mode=OneWay}" Style="{StaticResource PlayerIconStyle}" />
                         </Button>
+
+                        <Button
+                            Click="SyncPlayButton_Click"
+                            Style="{StaticResource PlayerIconButtonStyle}"
+                            Visibility="{x:Bind ViewModel.IsSyncPlayActive, Converter={StaticResource BooleanToVisibilityConverter}, Mode=OneWay}">
+                            <FontIcon Glyph="&#xE902;" Style="{StaticResource PlayerIconStyle}" />
+                        </Button>
                     </StackPanel>
                 </Grid>
 
@@ -331,14 +358,19 @@
             x:Name="InfoOverlay"
             VerticalAlignment="Top"
             Visibility="{x:Bind ViewModel.AreControlsVisible, Converter={StaticResource BooleanToVisibilityConverter}, Mode=OneWay}">
-            <Border Padding="48,24">
+            <StackPanel Padding="48,24" Spacing="6">
                 <TextBlock FontSize="18">
                     <TextBlock.Inlines>
                         <Run FontWeight="Bold" Text="{x:Bind ViewModel.CurrentItem, Converter={StaticResource MediaTitleConverter}, Mode=OneWay}" />
                         <Run FontWeight="Normal" Text="{x:Bind ViewModel.CurrentItem, Converter={StaticResource EpisodeInfoConverter}, Mode=OneWay}" />
                     </TextBlock.Inlines>
                 </TextBlock>
-            </Border>
+                <TextBlock
+                    FontSize="15"
+                    Foreground="{StaticResource SystemControlHighlightAccentBrush}"
+                    Text="{x:Bind ViewModel.SyncPlayStatusText, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.IsSyncPlayActive, Converter={StaticResource BooleanToVisibilityConverter}, Mode=OneWay}" />
+            </StackPanel>
         </Grid>
 
         <!--  Skip buttons, shown whether or not the transport controls are; a Grid so only one shows at a time  -->

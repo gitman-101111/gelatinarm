@@ -16,6 +16,7 @@ using Gelatinarm.Shared.Preferences;
 using Gelatinarm.Shared.Server;
 using Gelatinarm.Shared.Ui;
 using Gelatinarm.SignIn;
+using Gelatinarm.SyncPlay;
 using Jellyfin.Sdk.Generated.Models;
 using Microsoft.Extensions.Logging;
 
@@ -60,6 +61,7 @@ namespace Gelatinarm.Home
             // A singleton that keeps its rows between visits: they are the previous user's after
             // a user or server change, and in the old order after the Latest setting changes
             _authService.UserChanged += OnUserChanged;
+            _authService.SyncPlayAccessChanged += OnSyncPlayAccessChanged;
             _preferencesService.AppPreferencesChanged += OnAppPreferencesChanged;
 
             ContinueWatchingItems = new ObservableCollection<BaseItemDto>();
@@ -89,6 +91,12 @@ namespace Gelatinarm.Home
         }
 
         [RelayCommand]
+        private void NavigateToSyncPlay()
+        {
+            _navigationService.Navigate(typeof(SyncPlayPage));
+        }
+
+        [RelayCommand]
         private void NavigateToSettings()
         {
             _navigationService.Navigate(typeof(SettingsPage));
@@ -102,6 +110,10 @@ namespace Gelatinarm.Home
 
         // The authentication service's fact, read live; the Switch User button follows it
         public bool HasMultipleProfiles => _authService.HasMultipleSavedProfiles;
+
+        // Hidden until the server has said the account may use SyncPlay
+        public bool CanUseSyncPlay =>
+            _authService.SyncPlayAccess is UserPolicy_SyncPlayAccess.JoinGroups or UserPolicy_SyncPlayAccess.CreateAndJoinGroups;
 
         public ObservableCollection<BaseItemDto> ContinueWatchingItems { get; }
         public ObservableCollection<BaseItemDto> LatestMovies { get; }
@@ -159,6 +171,12 @@ namespace Gelatinarm.Home
         private void OnUserChanged(object sender, EventArgs e)
         {
             ClearCache();
+            OnSyncPlayAccessChanged(sender, e);
+        }
+
+        private void OnSyncPlayAccessChanged(object sender, EventArgs e)
+        {
+            FireAndForget(() => RunOnUIThreadAsync(() => OnPropertyChanged(nameof(CanUseSyncPlay))));
         }
 
         private void OnAppPreferencesChanged(object sender, AppPreferences preferences)
@@ -266,6 +284,7 @@ namespace Gelatinarm.Home
         protected override void DisposeManaged()
         {
             _authService.UserChanged -= OnUserChanged;
+            _authService.SyncPlayAccessChanged -= OnSyncPlayAccessChanged;
             _preferencesService.AppPreferencesChanged -= OnAppPreferencesChanged;
             ClearSections();
 

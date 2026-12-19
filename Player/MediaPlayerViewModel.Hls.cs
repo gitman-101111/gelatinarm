@@ -200,6 +200,8 @@ namespace Gelatinarm.Player
             {
                 await RunOnUIThreadAsync(() =>
                 {
+                    _syncPlay?.OnSeekCompleted();
+
                     var position = sender?.PlaybackSession?.Position ?? TimeSpan.Zero;
                     var state = sender?.PlaybackSession?.PlaybackState;
                     var naturalDuration = sender?.PlaybackSession?.NaturalDuration;

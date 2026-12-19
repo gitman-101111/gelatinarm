@@ -49,6 +49,11 @@
                     Icon="Favorite"
                     Label="Favorites" />
                 <AppBarButton
+                    Command="{x:Bind ViewModel.NavigateToSyncPlayCommand}"
+                    Icon="Sync"
+                    Label="SyncPlay"
+                    Visibility="{x:Bind ViewModel.CanUseSyncPlay, Mode=OneWay}" />
+                <AppBarButton
                     Command="{x:Bind ViewModel.SwitchUserCommand}"
                     Icon="People"
                     Label="Switch User"

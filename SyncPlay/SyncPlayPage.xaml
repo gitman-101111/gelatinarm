@@ -1,0 +1,149 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+
+<base:BasePage
+    x:Class="Gelatinarm.SyncPlay.SyncPlayPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="using:Gelatinarm.Shared.Base"
+    xmlns:local="using:Gelatinarm.SyncPlay"
+    Background="{StaticResource ApplicationPageBackgroundThemeBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Style="{StaticResource PageHeaderBarStyle}">
+            <TextBlock Style="{StaticResource PageHeaderTextStyle}" Text="SyncPlay" />
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Padding="{StaticResource SafeAreaPadding}">
+            <StackPanel Style="{StaticResource StandardPageContainerStyle}">
+                <StackPanel>
+                    <TextBlock
+                        Style="{StaticResource SecondaryTextStyle}"
+                        Text="Watch together: everyone in a group sees the same thing at the same moment, and play, pause and seek apply to all."
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Margin="{StaticResource HeaderMargin}"
+                        Foreground="{StaticResource SystemControlHighlightAccentBrush}"
+                        Style="{StaticResource StandardBodyTextStyle}"
+                        Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullableToVisibilityConverter}}" />
+                </StackPanel>
+
+                <!--  In a group  -->
+                <StackPanel Margin="{StaticResource SectionMargin}" Visibility="{x:Bind ViewModel.IsInGroup, Mode=OneWay}">
+                    <TextBlock Style="{StaticResource SectionHeaderTextStyle}" Text="{x:Bind ViewModel.GroupName, Mode=OneWay}" />
+                    <TextBlock
+                        Style="{StaticResource StandardBodyTextStyle}"
+                        Text="{x:Bind ViewModel.GroupDetails, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                    <!--  The members: picture (or initials) and name  -->
+                    <ItemsControl
+                        Margin="0,16,0,24"
+                        IsTabStop="False"
+                        ItemsSource="{x:Bind ViewModel.Members}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:SyncPlayMember">
+                                <StackPanel Margin="0,0,32,0" Orientation="Horizontal">
+                                    <PersonPicture
+                                        Width="48"
+                                        Height="48"
+                                        DisplayName="{x:Bind Name}"
+                                        ProfilePicture="{x:Bind Avatar, Mode=OneWay}" />
+                                    <TextBlock
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource StandardBodyTextStyle}"
+                                        Text="{x:Bind Name}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!--  Margins, not Spacing: Spacing still indents past a collapsed Rejoin button  -->
+                    <StackPanel Orientation="Horizontal">
+                        <Button
+                            Margin="0,0,12,0"
+                            Command="{x:Bind ViewModel.RejoinCommand}"
+                            Content="Rejoin Playback"
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Visibility="{x:Bind ViewModel.CanRejoin, Mode=OneWay}" />
+                        <Button
+                            Command="{x:Bind ViewModel.LeaveGroupCommand}"
+                            Content="Leave Group"
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                            Style="{StaticResource SecondaryButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!--  Not in a group  -->
+                <StackPanel Margin="{StaticResource SectionMargin}" Visibility="{x:Bind ViewModel.IsInGroup, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                    <TextBlock
+                        Style="{StaticResource SectionHeaderTextStyle}"
+                        Text="New Group"
+                        Visibility="{x:Bind ViewModel.CanCreateGroup}" />
+                    <StackPanel
+                        Margin="{StaticResource SectionMargin}"
+                        Orientation="Horizontal"
+                        Visibility="{x:Bind ViewModel.CanCreateGroup}">
+                        <TextBox
+                            Width="400"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource StandardTextBoxStyle}"
+                            Text="{x:Bind ViewModel.NewGroupName, Mode=TwoWay}" />
+                        <Button
+                            Command="{x:Bind ViewModel.CreateGroupCommand}"
+                            Content="Create"
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                            Style="{StaticResource PrimaryButtonStyle}" />
+                    </StackPanel>
+
+                    <Grid>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SectionHeaderTextStyle}"
+                            Text="Groups on This Server" />
+                        <Button
+                            HorizontalAlignment="Right"
+                            Command="{x:Bind ViewModel.ReloadCommand}"
+                            Content="Refresh"
+                            Style="{StaticResource SecondaryButtonStyle}" />
+                    </Grid>
+
+                    <TextBlock
+                        Style="{StaticResource SecondaryTextStyle}"
+                        Text="No groups yet. Create one, and others can join it from their apps."
+                        Visibility="{x:Bind ViewModel.HasNoGroups, Mode=OneWay}" />
+
+                    <!--  Pulled left by the item padding, so the names line up with the headers  -->
+                    <ListView
+                        Margin="-12,0,0,0"
+                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                        IsItemClickEnabled="True"
+                        ItemClick="GroupsList_ItemClick"
+                        ItemsSource="{x:Bind ViewModel.Groups}"
+                        SelectionMode="None">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:SyncPlayGroupListItem">
+                                <StackPanel Padding="0,8">
+                                    <TextBlock Style="{StaticResource StandardBodyTextStyle}" Text="{x:Bind Name}" />
+                                    <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind Details}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</base:BasePage>

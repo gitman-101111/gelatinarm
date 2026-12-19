@@ -143,7 +143,7 @@
     <!-- The audit's own rules (Docs/DEV_SETUP.md lists them), built with the app and run by the
          compiler on every build. The XAML and rd.xml go in as AdditionalFiles so the rules can read them. -->
     <ProjectReference Include="Gelatinarm.Analyzers\Gelatinarm.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" SetConfiguration="Configuration=Release" SetPlatform="Platform=AnyCPU" />
-    <AdditionalFiles Include="App.xaml;Details\*.xaml;Favorites\*.xaml;Home\*.xaml;Library\*.xaml;Music\*.xaml;Player\*.xaml;Search\*.xaml;Settings\*.xaml;Shared\Navigation\*.xaml;Shared\Ui\*.xaml;SignIn\*.xaml;Styles\*.xaml;Properties\Default.rd.xml;Package.appxmanifest" />
+    <AdditionalFiles Include="App.xaml;Details\*.xaml;Favorites\*.xaml;Home\*.xaml;Library\*.xaml;Music\*.xaml;Player\*.xaml;Search\*.xaml;Settings\*.xaml;Shared\Navigation\*.xaml;Shared\Ui\*.xaml;SignIn\*.xaml;SyncPlay\*.xaml;Styles\*.xaml;Properties\Default.rd.xml;Package.appxmanifest" />
     <PackageReference Include="Microsoft.Extensions.Http">
       <Version>10.0.1</Version>
     </PackageReference>
@@ -257,6 +257,7 @@
     <Compile Include="Player\MediaPlayerViewModel.Input.cs" />
     <Compile Include="Player\MediaPlayerViewModel.SkipSegments.cs" />
     <Compile Include="Player\MediaPlayerViewModel.Stats.cs" />
+    <Compile Include="Player\MediaPlayerViewModel.SyncPlay.cs" />
     <Compile Include="Player\MediaPlayerViewModel.cs" />
     <Compile Include="Player\MediaQueueService.cs" />
     <Compile Include="Player\PlaybackControlService.cs" />
@@ -333,6 +334,7 @@
     <Compile Include="Shared\Ui\PlayedToOpacityConverter.cs" />
     <Compile Include="Shared\Ui\RuntimeTicksConverter.cs" />
     <Compile Include="Shared\Ui\TimeFormattingHelper.cs" />
+    <Compile Include="Shared\Ui\ToastService.cs" />
     <Compile Include="Shared\Ui\UiConstants.cs" />
     <Compile Include="Shared\Ui\UiHelper.cs" />
     <Compile Include="Shared\Ui\UnwatchedIndicator.xaml.cs">
@@ -363,6 +365,27 @@
     <Compile Include="SignIn\SignInConstants.cs" />
     <Compile Include="SignIn\UserProfile.cs" />
     <Compile Include="SignIn\UserProfileService.cs" />
+    <!-- SyncPlay -->
+    <Compile Include="SyncPlay\ISyncPlayPlayer.cs" />
+    <Compile Include="SyncPlay\ServerSocketMessage.cs" />
+    <Compile Include="SyncPlay\ServerSocketService.cs" />
+    <Compile Include="SyncPlay\SyncPlayCommand.cs" />
+    <Compile Include="SyncPlay\SyncPlayCommandType.cs" />
+    <Compile Include="SyncPlay\SyncPlayConstants.cs" />
+    <Compile Include="SyncPlay\SyncPlayGroupListItem.cs" />
+    <Compile Include="SyncPlay\SyncPlayGroupState.cs" />
+    <Compile Include="SyncPlay\SyncPlayGroupUpdate.cs" />
+    <Compile Include="SyncPlay\SyncPlayMember.cs" />
+    <Compile Include="SyncPlay\SyncPlayMessageParser.cs" />
+    <Compile Include="SyncPlay\SyncPlayPage.xaml.cs">
+      <DependentUpon>SyncPlayPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SyncPlay\SyncPlayPlaybackController.cs" />
+    <Compile Include="SyncPlay\SyncPlayPlayQueue.cs" />
+    <Compile Include="SyncPlay\SyncPlayQueueItem.cs" />
+    <Compile Include="SyncPlay\SyncPlayService.cs" />
+    <Compile Include="SyncPlay\SyncPlayTimeSync.cs" />
+    <Compile Include="SyncPlay\SyncPlayViewModel.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(Edition)' != '4K'">
     <AppxManifest Include="Package.appxmanifest">
@@ -550,6 +573,11 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="SignIn\ServerSelectionPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <!-- SyncPlay -->
+    <Page Include="SyncPlay\SyncPlayPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

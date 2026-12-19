@@ -44,6 +44,18 @@ namespace Gelatinarm.SignIn
         /// </summary>
         event EventHandler UserChanged;
 
+        /// <summary>
+        ///     The active user's SyncPlay permission, from the server's last answer about them
+        ///     (sign-in or token check). Null until that answer has come for this user.
+        /// </summary>
+        UserPolicy_SyncPlayAccess? SyncPlayAccess { get; }
+
+        /// <summary>
+        ///     <see cref="SyncPlayAccess" /> has been read for the active user. The startup token
+        ///     check runs after the home screen is up, so it can arrive late.
+        /// </summary>
+        event EventHandler SyncPlayAccessChanged;
+
         Task<bool> AuthenticateAsync(string username, string password, CancellationToken cancellationToken);
 
         /// <summary>
@@ -137,6 +149,16 @@ namespace Gelatinarm.SignIn
             _pendingServerUrl != null ? _pendingServerName : ServerName, SignInServerUrl);
 
         public event EventHandler UserChanged;
+
+        // Kept with the user it was read for: after a switch it reads as unknown until the new
+        // user's answer arrives, with nothing to clear
+        private string _syncPlayAccessUserId;
+        private UserPolicy_SyncPlayAccess? _syncPlayAccess;
+
+        public UserPolicy_SyncPlayAccess? SyncPlayAccess =>
+            _syncPlayAccessUserId != null && _syncPlayAccessUserId == UserId ? _syncPlayAccess : null;
+
+        public event EventHandler SyncPlayAccessChanged;
 
         public async Task<bool> AuthenticateAsync(string username, string password,
             CancellationToken cancellationToken)
@@ -377,6 +399,7 @@ namespace Gelatinarm.SignIn
                 // The picture may have changed since the last sign-in here: the profile takes
                 // the current tag, and the picker's cached copy follows it
                 UpsertSavedProfile(user);
+                RecordSyncPlayAccess(user);
                 return true;
             }
             catch (ApiException apiEx) when (apiEx.ResponseStatusCode == 401)
@@ -831,6 +854,30 @@ namespace Gelatinarm.SignIn
             catch (Exception ex)
             {
                 ErrorHandler.HandleError(ex, CreateErrorContext("StoreCredentials", ErrorCategory.Authentication));
+            }
+
+            RecordSyncPlayAccess(user);
+        }
+
+        private void RecordSyncPlayAccess(UserDto user)
+        {
+            if (string.IsNullOrEmpty(UserId))
+            {
+                return;
+            }
+
+            // No policy in the answer reads as no access: the SyncPlay button stays hidden
+            _syncPlayAccess = user?.Policy?.SyncPlayAccess ?? UserPolicy_SyncPlayAccess.None;
+            _syncPlayAccessUserId = UserId;
+            Logger.LogDebug("SyncPlay access for the active user: {SyncPlayAccess}", _syncPlayAccess);
+
+            try
+            {
+                SyncPlayAccessChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                ErrorHandler.HandleError(ex, CreateErrorContext("SyncPlayAccessChanged", ErrorCategory.Authentication));
             }
         }
 

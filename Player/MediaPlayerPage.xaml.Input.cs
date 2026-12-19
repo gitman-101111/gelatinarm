@@ -47,6 +47,17 @@ namespace Gelatinarm.Player
             AudioFlyout.ShowAt(sender as FrameworkElement);
         }
 
+        private void SyncPlayButton_Click(object sender, RoutedEventArgs e)
+        {
+            SyncPlayFlyout.ShowAt(sender as FrameworkElement);
+        }
+
+        // Each action in the SyncPlay flyout runs from its Command; this closes the flyout
+        private void SyncPlayFlyoutButton_Click(object sender, RoutedEventArgs e)
+        {
+            SyncPlayFlyout.Hide();
+        }
+
         private async void AudioList_ItemClick(object sender, ItemClickEventArgs e)
         {
             try

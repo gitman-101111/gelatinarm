@@ -183,7 +183,7 @@ namespace Gelatinarm.Player
                 case ControlVisibilityCheck.AreVisible:
                     return ViewModel.AreControlsVisible;
                 case ControlVisibilityCheck.AreFlyoutsOpen:
-                    return SubtitlesFlyout.IsOpen || AudioFlyout.IsOpen;
+                    return SubtitlesFlyout.IsOpen || AudioFlyout.IsOpen || SyncPlayFlyout.IsOpen;
                 default:
                     return false;
             }

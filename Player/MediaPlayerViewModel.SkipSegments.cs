@@ -192,7 +192,9 @@ namespace Gelatinarm.Player
         private void AutoSkip(bool enabled, TimeSpan end, ref bool alreadySkipped, TimeSpan currentPosition,
             string segment)
         {
-            if (!enabled || alreadySkipped)
+            // Not in a group: every member would ask the group to seek at once. The Skip button
+            // stays, and asks once.
+            if (!enabled || alreadySkipped || IsInSyncPlay)
             {
                 return;
             }
@@ -207,7 +209,7 @@ namespace Gelatinarm.Player
         private void SeekToItemPosition(TimeSpan itemPosition)
         {
             var session = Player?.PlaybackSession;
-            if (session == null)
+            if (session == null || TryRequestGroupSeek(itemPosition))
             {
                 return;
             }

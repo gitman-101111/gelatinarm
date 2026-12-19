@@ -32,6 +32,7 @@ using Gelatinarm.Shared.Preferences;
 using Gelatinarm.Shared.Server;
 using Gelatinarm.Shared.Ui;
 using Gelatinarm.SignIn;
+using Gelatinarm.SyncPlay;
 using Jellyfin.Sdk;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -316,6 +317,11 @@ namespace Gelatinarm
 
             services.AddSingleton<IMusicPlayerService, MusicPlayerService>();
 
+            services.AddSingleton<IToastService, ToastService>();
+            services.AddSingleton<IServerSocketService, ServerSocketService>();
+            services.AddSingleton<ISyncPlayService, SyncPlayService>();
+            services.AddTransient<SyncPlayViewModel>();
+
             try
             {
                 _serviceProvider = services.BuildServiceProvider();
@@ -346,6 +352,34 @@ namespace Gelatinarm
         {
             try
             {
+                await StartAsync(args.Arguments, args.PrelaunchActivated);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Launch failed");
+            }
+        }
+
+        // Selecting a SyncPlay toast in the notification centre activates the app; the app
+        // declares no other activation. It opens as from its tile: without this, a toast selected
+        // while the app was closed would start it on an empty window.
+        protected override async void OnActivated(IActivatedEventArgs args)
+        {
+            try
+            {
+                await StartAsync(string.Empty, false);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Activation failed");
+            }
+        }
+
+        // The one start-up path: a launch from the tile, or the app opened from one of its toasts
+        private async Task StartAsync(string arguments, bool prelaunch)
+        {
+            try
+            {
                 _logger = GetService<ILogger<App>>();
 
                 if (Window.Current == null)
@@ -362,7 +396,7 @@ namespace Gelatinarm
 
                 var rootFrame = rootContainer.MainFrame;
 
-                if (!args.PrelaunchActivated)
+                if (!prelaunch)
                 {
                     if (rootFrame.Content == null)
                     {
@@ -407,7 +441,7 @@ namespace Gelatinarm
                             {
                                 if (navigationService != null)
                                 {
-                                    navigationService.Navigate(typeof(ServerSelectionPage), args.Arguments);
+                                    navigationService.Navigate(typeof(ServerSelectionPage), arguments);
                                 }
                                 else
                                 {
@@ -433,20 +467,20 @@ namespace Gelatinarm
                                     // nobody signed in (the other signed out), offer it rather than
                                     // the server page. No active token needed; the picker routes
                                     // tokenless profiles through the login flow.
-                                    navigationService.Navigate(typeof(ProfileSelectionPage), args.Arguments);
+                                    navigationService.Navigate(typeof(ProfileSelectionPage), arguments);
                                 }
                                 else if (string.IsNullOrEmpty(authService.ServerUrl) ||
                                          string.IsNullOrEmpty(authService.AccessToken))
                                 {
-                                    navigationService.Navigate(typeof(ServerSelectionPage), args.Arguments);
+                                    navigationService.Navigate(typeof(ServerSelectionPage), arguments);
                                 }
                                 else
                                 {
                                     // Navigate immediately — token looks valid from stored credentials
-                                    navigationService.Navigate(typeof(MainPage), args.Arguments);
+                                    navigationService.Navigate(typeof(MainPage), arguments);
 
                                     // Validate token in background; redirect to login only if actually invalid
-                                    var launchArgs = args.Arguments;
+                                    var launchArgs = arguments;
                                     var capturedNavService = navigationService;
                                     var capturedAuthService = authService;
                                     _ = Task.Run(async () =>
@@ -485,7 +519,7 @@ namespace Gelatinarm
                             }
                             catch (Exception)
                             {
-                                if (!navigationService.Navigate(typeof(ServerSelectionPage), args.Arguments))
+                                if (!navigationService.Navigate(typeof(ServerSelectionPage), arguments))
                                 {
                                     CreateBasicErrorPage(rootFrame,
                                         "Failed to initialize. Please restart the application.");
@@ -546,7 +580,8 @@ namespace Gelatinarm
             try
             {
                 _logger?.LogInformation("App suspending");
-                await ReportVideoStoppedAsync("suspension");
+                await Task.WhenAll(ReportVideoStoppedAsync("suspension"), LeaveSyncPlayGroupAsync("suspension"));
+                ClearToasts();
             }
             catch (Exception ex)
             {
@@ -574,7 +609,8 @@ namespace Gelatinarm
                 if (!IsMusicPlaying())
                 {
                     _logger?.LogInformation("No music playing - exiting for background transition");
-                    await ReportVideoStoppedAsync("exit");
+                    await Task.WhenAll(ReportVideoStoppedAsync("exit"), LeaveSyncPlayGroupAsync("exit"));
+                    ClearToasts();
                     await ExitAppAsync();
                 }
             }
@@ -617,6 +653,40 @@ namespace Gelatinarm
             {
                 _logger?.LogError(ex, "Failed to report video playback stopped before {Reason}", reason);
             }
+        }
+
+        // Exiting or suspending ends this device's part in a SyncPlay group. Without the leave
+        // the server keeps listing the member until it notices the session is gone. Bounded
+        // like the video report, and run alongside it: both callers are on a deadline.
+        private async Task LeaveSyncPlayGroupAsync(string reason)
+        {
+            try
+            {
+                var syncPlayService = GetService<ISyncPlayService>();
+                if (syncPlayService?.IsInGroup != true)
+                {
+                    return;
+                }
+
+                _logger?.LogInformation("Leaving the SyncPlay group before {Reason}", reason);
+                var leave = syncPlayService.LeaveGroupAsync();
+                if (await Task.WhenAny(leave, Task.Delay(VideoStopReportTimeout)) != leave)
+                {
+                    _logger?.LogWarning("SyncPlay leave did not finish within {Timeout} before {Reason}",
+                        VideoStopReportTimeout, reason);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to leave the SyncPlay group before {Reason}", reason);
+            }
+        }
+
+        // A SyncPlay toast is about the moment it was shown; left in the notification centre it
+        // would only reopen the app once the moment has passed
+        private void ClearToasts()
+        {
+            GetService<IToastService>()?.ClearAll();
         }
 
         private bool IsMusicPlaying()

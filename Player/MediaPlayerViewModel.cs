@@ -231,6 +231,12 @@ namespace Gelatinarm.Player
             {
                 LastActionWasSkip = false;
 
+                if (IsInSyncPlay)
+                {
+                    await _syncPlay.RequestPlayPauseAsync();
+                    return;
+                }
+
                 if (IsPlaying)
                 {
                     Player?.Pause();
@@ -321,6 +327,15 @@ namespace Gelatinarm.Player
                     return;
                 }
 
+                // In a group the skip is a seek request; the group's Seek command moves the player
+                var skip = TimeSpan.FromSeconds(direction == "forward" ? skipSeconds : -skipSeconds);
+                if (TryRequestGroupSeek(GetCurrentPlaybackPosition() + skip))
+                {
+                    LastActionWasSkip = true;
+                    ToggleControlsRequested?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+
                 CancelResumeForUserSeek($"User initiated {direction} seek");
                 NoteSeekStarted(direction);
 
@@ -361,7 +376,7 @@ namespace Gelatinarm.Player
         [RelayCommand]
         private Task PlayNextEpisodeAsync()
         {
-            return _mediaNavigationService.NavigateToNextAsync();
+            return AdvanceToNextAsync(true);
         }
 
         [RelayCommand]
@@ -447,6 +462,8 @@ namespace Gelatinarm.Player
                     if (CurrentItem != null)
                     {
                         _mediaNavigationService.Initialize(playbackParams);
+                        // Before the stream opens, so a group playback holds at its start
+                        StartSyncPlay(playbackParams);
                         await InitializeSkipSegmentsAsync(MediaPlayerElement.MediaPlayer, CurrentItem);
                         await SetupPlaybackAsync();
                     }
@@ -553,7 +570,8 @@ namespace Gelatinarm.Player
 
                 var nextItem = await _mediaNavigationService.GetNextEpisodeAsync();
                 NextItemLabel = NextLabelFor(nextItem);
-                IsNextEpisodeAvailable = nextItem != null;
+                IsNextEpisodeAvailable = nextItem != null ||
+                                         (IsInSyncPlay && _syncPlayService.PlayQueue?.HasNextItem == true);
             }
             catch (Exception ex)
             {
@@ -592,6 +610,10 @@ namespace Gelatinarm.Player
 
             try
             {
+                // Ahead of the checks below: a group playback is prepared while the stream
+                // reports no usable duration yet
+                _syncPlay?.OnTick();
+
                 if (MediaPlayerElement?.MediaPlayer?.PlaybackSession != null)
                 {
                     var session = MediaPlayerElement.MediaPlayer.PlaybackSession;
@@ -856,6 +878,11 @@ namespace Gelatinarm.Player
         /// </summary>
         public Task EndOfItemAsync()
         {
+            if (IsInSyncPlay)
+            {
+                return RunOnUIThreadAsync(EndOfItemInGroupAsync);
+            }
+
             if (_hasAutoPlayedNext)
             {
                 // Auto-play has already started the next episode
@@ -1015,7 +1042,7 @@ namespace Gelatinarm.Player
                     _hasAutoPlayedNext = true;
                     Logger.LogInformation(
                         "Auto-playing next episode at {PercentComplete:F2}% (Position={Position:hh\\:mm\\:ss}, Duration={Duration:hh\\:mm\\:ss})", percentComplete, Position, itemDuration);
-                    FireAndForget(() => PlayNextEpisodeAsync());
+                    FireAndForget(() => AdvanceToNextAsync(false));
                 }
             }
         }
@@ -1230,6 +1257,8 @@ namespace Gelatinarm.Player
 
             _controllerInputService.ActionTriggered -= OnControllerActionTriggered;
             _controllerInputService.ActionWithParameterTriggered -= OnControllerActionWithParameterTriggered;
+
+            StopSyncPlay();
 
             var player = MediaPlayerElement?.MediaPlayer;
             if (player != null)
