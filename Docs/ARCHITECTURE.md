@@ -8,7 +8,8 @@ Gelatinarm is a UWP (C#/XAML) Jellyfin client for Xbox. Build and test:
 | Folder | Holds |
 | --- | --- |
 | `SignIn/`, `Home/`, `Library/`, `Search/`, `Favorites/`, `Details/`, `Music/`, `Settings/` | One feature each: its pages, view models, services, models, converters and constants, in one namespace (`Gelatinarm.Library`). Pages derive from `BasePage`; the detail pages (movie, season, collection, person, album, artist) from `DetailsPage`; view models from `BaseViewModel` (`DetailsViewModel<T>`, `SettingsViewModelBase`); services from `BaseService`, each interface above its implementation in the same file. |
-| `Player/` | The video player: `MediaPlayerPage`, `MediaPlayerViewModel` (partial by concern: `.Hls.cs`, `.Stats.cs`, `.SkipSegments.cs`, `.Input.cs`), `PlaybackControlService`, the resume, state, buffering and seek coordinators, `MediaQueueService`, `ControllerInputService`, the player's models and converters. |
+| `Player/` | The video player: `MediaPlayerPage`, `MediaPlayerViewModel` (partial by concern: `.Hls.cs`, `.Stats.cs`, `.SkipSegments.cs`, `.Input.cs`, `.SyncPlay.cs`), `PlaybackControlService`, the resume, state, buffering and seek coordinators, `MediaQueueService`, `ControllerInputService`, the player's models and converters. |
+| `SyncPlay/` | Watching together: `SyncPlayPage` (list, create, join, leave), `SyncPlayService` (group membership and queue), `ServerSocketService` (the server's WebSocket), `SyncPlayPlaybackController` (keeps one player in step), `SyncPlayTimeSync`, and the message models the SDK lacks. |
 | `Playback/` | Shared by both players: `MediaPlaybackService` (session reports), `DeviceProfileService`, `MediaOptimizationService`, `AudioTrack`, `SubtitleTrack`. |
 | `Shared/` | Used by more than one feature: `Base/` (the base classes), `Navigation/` (`NavigationService`, `RootContainer`, the app shell), `Errors/`, `Preferences/`, `Async/`, `Ui/` (`UiHelper`, `ControllerInputHelper`, `LoadingOverlay`, `UnwatchedIndicator`, the app-wide converters), `Images/`, `Device/`, `Server/`. |
 | `Styles/` | `App.xaml`'s resources as merged dictionaries, in merge order: `Colours.xaml`, `Text.xaml`, `Controls.xaml`, `Templates.xaml`. `App.xaml` holds the converter instances. |
@@ -211,6 +212,50 @@ reported positions stay right. Resume is applied at `Playing`, not
 
 **Background.** Video stops when the app is backgrounded; the app exits unless
 music is playing.
+
+## SyncPlay
+
+Several clients play the same item in step. The server never drives a player: it
+decides what the group does and when, in server time, and each member schedules
+that itself (as jellyfin-web does).
+
+- **Channel.** The SDK has the REST calls (`/SyncPlay/*`, `/GetUtcTime`) but no
+  WebSocket. `ServerSocketService` opens `/socket` with the SDK's Authorization
+  header, so the socket joins the session the REST calls come from; commands and
+  group updates arrive only there. It opens on join or create, reconnects, and
+  closes on leave or a user change. An untrusted certificate is accepted only
+  under the HTTP client's rule (setting on, thumbprint pinned), checked before
+  the handshake. After a reconnect a Ping goes to the group: the server answers a
+  session it has dropped with `NotInGroup`, which clears the group here.
+- **Access.** The account's `SyncPlayAccess` comes with the user from sign-in
+  and every token check (`AuthenticationService.SyncPlayAccess`). The home
+  button shows only for join or create access, once known; the SyncPlay page
+  offers New Group only with create access.
+- **Clock.** `SyncPlayTimeSync` measures the offset to the server NTP-style (a
+  burst, then every minute; the lowest round trip of the last eight wins) and
+  reports the ping, which the server uses to time group starts.
+- **Queue.** The group's queue opens the player (`MediaPlaybackParams.SyncPlayPlaylistItemId`).
+  Playing something while in a group asks the group to play it (`SetNewQueue`);
+  the open player takes the queue entry when it arrives instead of reopening.
+- **Player.** `SyncPlayPlaybackController` holds every group playback at its
+  start until loaded and within the server's 500 ms tolerance, then reports
+  Ready; reports Buffering after a second of it; carries out Unpause, Pause,
+  Seek and Stop at their time; and seeks back into step when a second or more
+  off. HLS jumps of a minute or more reopen the transcode. Play/pause, skips,
+  Skip Intro and Next become requests; auto-skip is off in a group, and at the
+  end of an item only the group's next entry is asked for (every member asks;
+  the server takes it once). A SyncPlay button in the control row, shown only in
+  a group, opens a flyout: the group, its members and Leave Group.
+- **Notices.** What the group does (someone joins or leaves, the group starts
+  something, the server drops this console) is an Xbox notification
+  (`IToastService`). The app sets a 15-second expiry and withdraws its
+  notifications when it suspends or exits, but the console keeps them in its
+  notification list regardless; one selected while the app is closed starts it
+  as its tile does (`App.OnActivated`). Failures of what the user does on the SyncPlay page show
+  on the page.
+- **Leaving.** Leaving the player tells the group not to wait for this console
+  (`SetIgnoreWait`); a new playlist, or Rejoin Playback on the SyncPlay page,
+  brings it back.
 
 ## Controller input
 
