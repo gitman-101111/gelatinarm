@@ -90,7 +90,7 @@ namespace Gelatinarm.Shared.Device
                     : await hdmi.RequestSetCurrentDisplayModeAsync(mode);
                 _isSwitched = _isSwitched || accepted;
                 Logger.LogInformation(
-                    "Display mode: {Width}x{Height} at {RefreshRate:0.###} Hz, {ColorSpace}, {BitsPerPixel} bits, HDR {Hdr} " +
+                    "Display mode: {Width}x{Height} at {RefreshRate:0.###} Hz, {ColorSpace}, {BitsPerPixel} bits, HDR {ModeHdr} " +
                     "requested for {VideoWidth}x{VideoHeight} at {FrameRate} fps, HDR {VideoHdr} - accepted: {Accepted}",
                     mode.ResolutionWidthInRawPixels, mode.ResolutionHeightInRawPixels, mode.RefreshRate, mode.ColorSpace,
                     mode.BitsPerPixel, mode.IsSmpte2084Supported, width, height, frameRate, hdr, accepted);
